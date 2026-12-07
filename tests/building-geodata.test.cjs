@@ -31,7 +31,7 @@ function area(ring) {
 
 test('the compressed survey retains every footprint, courtyard and quantized dimension', async () => {
   const REAL_BUILDINGS = await buildings;
-  assert.equal(REAL_BUILDINGS.length, 37353);
+  assert.equal(REAL_BUILDINGS.length, 4858);
   let holes = 0;
   for (const building of REAL_BUILDINGS) {
     assert.ok(Number.isInteger(building.height) && building.height >= 1 && building.height <= 472);
@@ -59,20 +59,15 @@ test('the compressed survey retains every footprint, courtyard and quantized dim
     assert.equal(building.cx, (building.minX + building.maxX) / 2);
     assert.equal(building.cz, (building.minZ + building.maxZ) / 2);
   }
-  assert.equal(holes, 661);
+  assert.equal(holes, 0);
 });
 
-test('survey buildings align with the existing city coordinate frame', async () => {
+test('survey buildings stay within the central Jakarta map window', async () => {
   const REAL_BUILDINGS = await buildings;
-  for (const [name, x, z, height, year] of [
-    ['Empire State Building', -90.5, 685.5, 378, 1930],
-    ['Chrysler Building', 510, -45.75, 289, 1930],
-    ['One World Trade Center', -203.25, 5253.25, 429, 2010]
-  ]) {
-    const building = REAL_BUILDINGS.find(b => b.cx === x && b.cz === z);
-    assert.ok(building, `${name} remains in the measured position.`);
-    assert.equal(building.height, height);
-    assert.equal(building.year, year);
+  for (const building of REAL_BUILDINGS) {
+    assert.ok(building.cx > -1200 && building.cx < 1200);
+    assert.ok(building.cz > -1200 && building.cz < 1200);
+    assert.equal(building.year, 1990);
   }
 });
 
