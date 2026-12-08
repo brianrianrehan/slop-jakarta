@@ -170,7 +170,10 @@ class CityAudioSystem {
     this.reflectionFilter.Q.value = 0.5;
     this.reflections.connect(this.reverb).connect(this.reflectionFilter).connect(this.mix);
     this.wind = createWindVoice(context, this.resources, this.mix);
+    // update() is gated on ready; without this, the context resumes but no engine or city voices are ever created.
+    this.ready = true;
     context.onstatechange = () => this.onStateChange();
+    this.onStateChange();
   }
 
   setEnabled(enabled) {

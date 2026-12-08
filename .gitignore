@@ -1,1 +1,3 @@
 .DS_Store
+.jakarta-osm.json
+__pycache__/

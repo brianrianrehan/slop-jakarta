@@ -1,23 +1,27 @@
 # Slop Jakarta
 
-A 3D exploration of central Jakarta built from OpenStreetMap geography and building footprints. The current map window covers the area around Monas and Bundaran HI. The scene includes thousands of mapped buildings, actual street lines, parks, tree points, and simple landmark models.
+Jakarta city data in the original Slop New York game: the original WebGPU renderer, TSL facade and street materials, lighting, vehicle models, cameras, controls, HUD, and map layout are retained. The playable area follows Jakarta's central corridor from Kota Tua through Monas, Menteng, and Sudirman–Thamrin to GBK and Blok M, with surrounding streets, buildings, parks, and trees sourced from OpenStreetMap.
+
+## Play
+
+[Play Slop Jakarta](https://jakarta.brianrianrehan.com/)
 
 ## Run locally
 
-Serve this directory over HTTP (for example, with `python -m http.server 8000`) and open `http://localhost:8000`. The browser needs WebGPU and internet access for the pinned Three.js modules and fonts.
+Run `node tools/serve.mjs` and open `http://localhost:8000`. The browser needs WebGPU and internet access for the pinned Three.js modules and fonts.
 
-Drag to orbit, scroll to zoom, and use the place buttons to jump to Monas or Bundaran HI.
+Choose a mode with the original buttons or keys `1`–`4`. Use `WASD` to move and steer; the helicopter also uses `E`/`Q` to climb and descend. Drag to orbit the chase camera, scroll to zoom, and use the original map and camera controls to explore Jakarta.
 
 ## Refresh the Jakarta data
 
-The source data uses a small Jakarta bounding box so the scene remains quick to load. Regenerate its geographic data and building assets with:
+The checked-in data covers the Jakarta play area. To fetch the same OSM bounds again and rebuild the binary building/tree assets:
 
 ```sh
-python tools/build-jakarta-data.py --json-out /tmp/jakarta-osm.json
-node tools/build-osm.mjs --bbox -6.21,106.82,-6.19,106.84 --origin -6.20,106.83 --bearing 0 --default-year 1990 --input /tmp/jakarta-osm.json --out-dir js
+python tools/build-jakarta-data.py --bbox=-6.25,106.78,-6.12,106.87 --origin=-6.20,106.825 --json-out=.jakarta-osm.json
+node tools/build-osm.mjs --bbox=-6.25,106.78,-6.12,106.87 --origin=-6.20,106.825 --bearing=0 --default-year=1990 --input=.jakarta-osm.json --out-dir=js
 ```
 
-`build-jakarta-data.py` can also accept a previously downloaded OSM API XML file with `--xml-in`. To cover a different area, update the bounding box and origin in that command, `js/jakarta.js`, and this README.
+The fetcher queries the Overpass Asia endpoint in smaller geographic tiles, then merges repeated features by their OSM IDs. It can also read a saved OSM API XML extract through `--xml-in`.
 
 ## Credits and license
 

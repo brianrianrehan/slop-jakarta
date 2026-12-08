@@ -27,11 +27,8 @@ import { cityUniforms } from './tsl-materials.js';
 
 // Atmospheric sky, environment lighting, sunlight and time-of-day presets.
 
-// The sun and moon sit where they really are over New York (40.7° N) on one day in late May / mid-July, when the
-// low evening sun lines up with the cross streets ("Manhattanhenge"). Positions are an elevation above the horizon
-// and a compass bearing in degrees from true north; the street grid, and with it the world's -z axis, points 29°
-// east of true north.
-const GRID_BEARING = 29.02;
+// The Jakarta world frame points -z at true north. Sun and moon positions are elevations and compass bearings.
+const GRID_BEARING = 0;
 function skyDirection(elevation, bearing) {
   const el = elevation * Math.PI / 180;
   const az = (bearing - GRID_BEARING) * Math.PI / 180;

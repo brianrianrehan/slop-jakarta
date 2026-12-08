@@ -348,8 +348,14 @@ export function extract(osm, { toWorld, bbox, defaultYear = 0, levelHeight = 3.2
 function mortonOrder(items, pointOf) {
   if (!items.length) return items;
   const pts = items.map(pointOf);
-  const ox = Math.min(...pts.map((p) => p[0])), oz = Math.min(...pts.map((p) => p[1]));
-  const bits = Math.max(1, Math.max(...pts.map((p) => Math.max(p[0] - ox, p[1] - oz))).toString(2).length);
+  let ox = Infinity, oz = Infinity, mx = -Infinity, mz = -Infinity;
+  for (const [x, z] of pts) {
+    if (x < ox) ox = x;
+    if (z < oz) oz = z;
+    if (x > mx) mx = x;
+    if (z > mz) mz = z;
+  }
+  const bits = Math.max(1, Math.max(mx - ox, mz - oz).toString(2).length);
   const code = (p) => {
     let c = 0n;
     for (let i = 0; i < bits; i++) {
@@ -601,7 +607,8 @@ async function main() {
     const out = writeModule(opts.outDir, 'building-geodata', packBuildings(buildings), (asset) => buildingModule(buildings.length, asset, source));
     const heights = buildings.map((b) => b.height);
     console.log(`[osm] ${buildings.length} buildings (skipped ${skipped.excluded} non-buildings, ${skipped.outside} outside the bbox, ${skipped.invalid} invalid outlines)`);
-    console.log(`[osm] ${Math.min(...heights)}–${Math.max(...heights)} m; ${buildings.filter((b) => b.year).length} with a construction decade; ${out.bytes} bytes gzip data`);
+    const heightRange = heights.reduce((range, height) => [Math.min(range[0], height), Math.max(range[1], height)], [Infinity, -Infinity]);
+    console.log(`[osm] ${heightRange[0]}–${heightRange[1]} m; ${buildings.filter((b) => b.year).length} with a construction decade; ${out.bytes} bytes gzip data`);
   }
   if (opts.trees) {
     if (trees.length) {
