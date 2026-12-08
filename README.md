@@ -18,6 +18,11 @@ The playable area follows the central corridor from Kota Tua through Monas, Ment
 
 Road data with bridge and layer tags can be refreshed with `node tools/build-jakarta-roads.mjs`.
 
+## Contributors
+
+- [brianrianrehan](https://github.com/brianrianrehan)
+- OpenAI Codex (AI coding assistant)
+
 ## Credits and license
 
 Project code is available under the [MIT License](LICENSE). Geographic data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/). Three.js and other third-party dependencies retain their respective licenses.
