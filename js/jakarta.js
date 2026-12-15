@@ -818,7 +818,7 @@ async function start() {
 
     let lastTime = performance.now(), elapsed = 0, mapDrawTimer = 0, locationTimer = 0;
     let qualityTimer = 0, fpsUpdateTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
-    let lowFpsSeconds = 0, populationReduced = false;
+    let lowFpsSeconds = 0, lowPerformanceMode = false;
     renderer.setAnimationLoop((now) => {
       const frameTime = Math.max(0.001, (now - lastTime) / 1000);
       const dt = Math.min(0.05, frameTime);
@@ -828,9 +828,11 @@ async function start() {
       fpsUpdateTimer += dt;
       if (smoothFrameTime > 1 / 24) {
         lowFpsSeconds += dt;
-        if (lowFpsSeconds >= 5 && !populationReduced) {
+        if (lowFpsSeconds >= 5 && !lowPerformanceMode) {
           cityLife.setPopulationScale(0.55);
-          populationReduced = true;
+          // Shadow cascades are one of the most expensive passes on low-end GPUs.
+          lightingSystem.sunLight.castShadow = false;
+          lowPerformanceMode = true;
         }
       } else lowFpsSeconds = 0;
       if (qualityTimer >= 1) {

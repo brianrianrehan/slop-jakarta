@@ -802,7 +802,7 @@ const LOD_HYSTERESIS = 6;
 // Draw distance per tier (0 park & plaza, 1 avenue & esplanade, 2 cross-street); at street level everything beyond
 // LOW_CUTOFF is behind the buildings anyway
 const MAX_DIST = [3000, 1600, 950];
-const LOW_CUTOFF = 1150;
+const LOW_CUTOFF = 800;
 
 // Placement checks run once, against nearby buildings and bridge structures.
 function createTreeClearance(colliders) {
