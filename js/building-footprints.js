@@ -26,7 +26,7 @@ function partyWallHeight(record, a, b, neighbours) {
 // ground floor of every shop wall (up to its bucket's `groundFloor` height) goes into one storefront mesh per cell
 // instead, a quad per shop, so the facade shaders never run the shop fronts. Records list their `awnings`
 // (building-details.js): the shops under them leave their names to the awnings.
-function createBuildingFootprints(buckets, storefrontMaterial = null) {
+function createBuildingFootprints(buckets, storefrontMaterial = null, cellSize = 1000) {
   const group = new THREE.Group();
   group.name = 'SurveyedBuildings';
   const pipelines = new Map();
@@ -47,7 +47,7 @@ function createBuildingFootprints(buckets, storefrontMaterial = null) {
     group.add(mesh);
     return mesh;
   };
-  const cellKey = record => Math.floor(record.cx / 1000) + ',' + Math.floor(record.cz / 1000);
+  const cellKey = record => Math.floor(record.cx / cellSize) + ',' + Math.floor(record.cz / cellSize);
   const shopCells = new Map();
 
   for (const { material, records, getNeighbours, groundFloor = Infinity } of buckets) {

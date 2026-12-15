@@ -168,7 +168,8 @@ function nearestStreetLabel(x, z) {
 }
 
 function addRoads(group) {
-  const verts = [], indices = [];
+  const cellSize = 600;
+  const cells = new Map();
   for (const road of ROADS) {
     const width = ROAD_WIDTHS[road.type] || 7;
     const distances = [0];
@@ -189,21 +190,28 @@ function addRoads(group) {
         const x1 = a[0] + dx * t1, z1 = a[1] + dz * t1;
         const y0 = 0.025 + roadSurfaceHeight(elevatedRoad, distances[i - 1] + len * t0);
         const y1 = 0.025 + roadSurfaceHeight(elevatedRoad, distances[i - 1] + len * t1);
-        const n = verts.length / 3;
-        verts.push(x0 + ox, y0, z0 + oz, x0 - ox, y0, z0 - oz,
+        const cx = Math.floor(((x0 + x1) * 0.5) / cellSize), cz = Math.floor(((z0 + z1) * 0.5) / cellSize);
+        const key = `${cx},${cz}`;
+        let cell = cells.get(key);
+        if (!cell) cells.set(key, (cell = { verts: [], indices: [] }));
+        const n = cell.verts.length / 3;
+        cell.verts.push(x0 + ox, y0, z0 + oz, x0 - ox, y0, z0 - oz,
           x1 + ox, y1, z1 + oz, x1 - ox, y1, z1 - oz);
-        indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+        cell.indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, createRoadSurfaceMaterial());
-  mesh.name = 'JakartaRoadNetwork';
-  mesh.receiveShadow = true;
-  group.add(mesh);
+  const material = createRoadSurfaceMaterial();
+  for (const [key, cell] of cells) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(cell.verts, 3));
+    geometry.setIndex(cell.indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `JakartaRoadNetwork_${key}`;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 }
 
 function addParks(group) {
@@ -486,7 +494,7 @@ function buildBuildingMeshes(city) {
     const i = building.height >= 45 ? 2 : building.height >= 22 ? 3 : building.year > 0 && building.year < 1980 ? 1 : 0;
     buckets[i].push(building);
   }
-  const facades = createBuildingFootprints(buckets.map((items, i) => ({ material: materials[i], records: items })), null);
+  const facades = createBuildingFootprints(buckets.map((items, i) => ({ material: materials[i], records: items })), null, 450);
   facades.name = 'JakartaSurveyedBuildings';
   city.add(facades);
 
@@ -496,7 +504,7 @@ function buildBuildingMeshes(city) {
     const palettes = [new THREE.Color(0xc8b99f), new THREE.Color(0xa96c51), new THREE.Color(0x416271), new THREE.Color(0x53676b)];
     const cells = new Map();
     for (const b of distant) {
-      const key = `${Math.floor(b.cx / 1000)},${Math.floor(b.cz / 1000)}`;
+      const key = `${Math.floor(b.cx / 450)},${Math.floor(b.cz / 450)}`;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(b);
     }
@@ -801,12 +809,14 @@ async function start() {
     el('fullmap-counts').textContent = `${REAL_BUILDINGS.length.toLocaleString('id-ID')} gedung · ${ROADS.length.toLocaleString('id-ID')} jalan · ${Math.round(REAL_TREES.length / 2).toLocaleString('id-ID')} pohon`;
 
     let lastTime = performance.now(), elapsed = 0, mapDrawTimer = 0, locationTimer = 0;
-    let qualityTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
+    let qualityTimer = 0, fpsUpdateTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
     renderer.setAnimationLoop((now) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const frameTime = Math.max(0.001, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, frameTime);
       lastTime = now; elapsed += dt; mapDrawTimer += dt; locationTimer += dt;
-      smoothFrameTime += (dt - smoothFrameTime) * 0.08;
+      smoothFrameTime += (frameTime - smoothFrameTime) * 0.08;
       qualityTimer += dt;
+      fpsUpdateTimer += dt;
       if (qualityTimer >= 1) {
         qualityTimer = 0;
         if (smoothFrameTime > 1 / 33) {
@@ -858,7 +868,10 @@ async function start() {
         if (!fullMap?.classList.contains('hidden')) drawFullMap();
       }
       const fps = el('hud-fps');
-      if (fps) fps.textContent = `${Math.round(1 / dt)}`;
+      if (fps && fpsUpdateTimer >= 0.5) {
+        fps.textContent = `${Math.round(1 / smoothFrameTime)}`;
+        fpsUpdateTimer = 0;
+      }
       const speedMeter = el('hud-speed-meter');
       if (speedMeter) speedMeter.style.transform = `scaleX(${Math.min(1, Math.abs(player.speed) / 35.76)})`;
       renderer.render(scene, cameraSystem.camera);
