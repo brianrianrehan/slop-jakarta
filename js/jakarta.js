@@ -616,6 +616,21 @@ async function start() {
     }));
     const treeField = createTreeField(scene, treeSites, colliders);
     city.add(treeField.group);
+    const lowPerformanceCullables = [];
+    city.updateMatrixWorld(true);
+    city.traverse((object) => {
+      if (!object.isMesh || !(object.name.startsWith('JakartaRoadNetwork_')
+        || object.name.startsWith('JakartaDistantBlocks_')
+        || object.name.startsWith('SurveyedBuildingChunk')
+        || object.name.startsWith('SurveyedStorefrontChunk'))) return;
+      if (object.isInstancedMesh) {
+        if (!object.boundingSphere) object.computeBoundingSphere();
+      } else if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
+      const sphere = object.isInstancedMesh ? object.boundingSphere : object.geometry.boundingSphere;
+      const center = sphere.center.clone().applyMatrix4(object.matrixWorld);
+      const radius = sphere.radius * object.matrixWorld.getMaxScaleOnAxis();
+      lowPerformanceCullables.push({ object, x: center.x, y: center.y, z: center.z, radius });
+    });
 
     const modeButtons = document.querySelectorAll('[data-mode]');
     const cameraButtons = document.querySelectorAll('[data-camera]');
@@ -818,7 +833,7 @@ async function start() {
 
     let lastTime = performance.now(), elapsed = 0, mapDrawTimer = 0, locationTimer = 0;
     let qualityTimer = 0, fpsUpdateTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
-    let lowFpsSeconds = 0, lowPerformanceMode = false;
+    let lowFpsSeconds = 0, lowPerformanceMode = false, lowPerformanceCullTimer = 0;
     renderer.setAnimationLoop((now) => {
       const frameTime = Math.max(0.001, (now - lastTime) / 1000);
       const dt = Math.min(0.05, frameTime);
@@ -832,16 +847,33 @@ async function start() {
           cityLife.setPopulationScale(0.55);
           // Shadow cascades are one of the most expensive passes on low-end GPUs.
           lightingSystem.sunLight.castShadow = false;
+          pixelRatio = Math.min(pixelRatio, 0.45);
+          renderer.setPixelRatio(pixelRatio);
+          renderer.setSize(container.clientWidth, container.clientHeight, false);
           lowPerformanceMode = true;
         }
       } else lowFpsSeconds = 0;
+      if (lowPerformanceMode) {
+        lowPerformanceCullTimer += dt;
+        if (lowPerformanceCullTimer >= 0.5) {
+          lowPerformanceCullTimer = 0;
+          const renderRange = controllerManager.activeMode === 'helicopter' ? 5000 : 2200;
+          const rangeSq = renderRange * renderRange;
+          const cp = cameraSystem.camera.position;
+          for (const item of lowPerformanceCullables) {
+            const dx = item.x - cp.x, dy = item.y - cp.y, dz = item.z - cp.z;
+            const visibleRange = renderRange + item.radius;
+            item.object.visible = dx * dx + dy * dy + dz * dz < Math.max(rangeSq, visibleRange * visibleRange);
+          }
+        }
+      }
       if (qualityTimer >= 1) {
         qualityTimer = 0;
         if (smoothFrameTime > 1 / 33) {
           slowFrames++;
           fastTime = 0;
-          if (slowFrames >= 1 && pixelRatio > 0.55) {
-            pixelRatio = Math.max(0.55, pixelRatio - 0.12);
+          if (slowFrames >= 1 && pixelRatio > 0.35) {
+            pixelRatio = Math.max(0.35, pixelRatio - 0.12);
             renderer.setPixelRatio(pixelRatio);
             renderer.setSize(container.clientWidth, container.clientHeight, false);
             slowFrames = 0;
