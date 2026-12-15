@@ -201,7 +201,7 @@ function blendStates(a, b, t, out) {
 }
 
 class LightingSystem {
-  constructor(scene, renderer = null) {
+  constructor(scene, renderer = null, { shadowMapSize = 2048 } = {}) {
     this.scene = scene;
     this.activePresetId = 'golden';
     // What is shown, and a change of time of day under way (blending `from` into `to`)
@@ -265,8 +265,8 @@ class LightingSystem {
     this.sunLight = new SunLight(TIME_PRESETS.golden.lightColor, TIME_PRESETS.golden.lightIntensity);
     this.sunLight.position.copy(TIME_PRESETS.golden.sunDir);
     this.sunLight.castShadow = true;
-    // Two cascades share a 4096x2048 atlas (2048px tiles), cutting shadow-map texel fill by 56% vs 3072px tiles.
-    const tile = 2048;
+    // Two cascades share an atlas; Jakarta uses smaller tiles to reduce shadow-pass GPU work.
+    const tile = shadowMapSize;
     this.sunLight.shadow.mapSize.set(tile, tile);
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 220;

@@ -559,7 +559,7 @@ async function start() {
     report('Menyiapkan kota dan kendaraan…', 8);
     // Keep MSAA off and cap the internal resolution to reduce GPU fill and memory bandwidth.
     const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
-    const maxPixelRatio = Math.min(devicePixelRatio || 1, 1.0);
+    const maxPixelRatio = Math.min(devicePixelRatio || 1, 0.85);
     let pixelRatio = maxPixelRatio;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -569,7 +569,7 @@ async function start() {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const lightingSystem = new LightingSystem(scene, renderer);
+    const lightingSystem = new LightingSystem(scene, renderer, { shadowMapSize: 1536 });
 
     report('Membangun jalan, taman, dan gedung Jakarta…', 18);
     const city = new THREE.Group(); city.name = 'Jakarta'; scene.add(city);
@@ -615,7 +615,7 @@ async function start() {
     const treeSites = Array.from({ length: REAL_TREES.length / 2 }, (_, i) => ({
       x: REAL_TREES[i * 2], y: 0, z: REAL_TREES[i * 2 + 1], scale: 0.8 + (i % 7) * 0.07, species: i % 3, tier: 1
     }));
-    const treeField = createTreeField(scene, treeSites, colliders);
+    const treeField = createTreeField(scene, treeSites, colliders, { castShadow: false });
     city.add(treeField.group);
     const lowPerformanceCullables = [];
     city.updateMatrixWorld(true);
