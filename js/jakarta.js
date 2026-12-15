@@ -298,6 +298,7 @@ function createJakartaLife(scene, controllerManager) {
   }
 
   const carCount = 200;
+  let activeCarCount = carCount;
   const carGroup = new THREE.Group(); carGroup.name = 'JakartaAmbientTraffic'; scene.add(carGroup);
   const bodyKinds = ['sedan', 'suv', 'minivan', 'van'];
   const bodyCount = Object.fromEntries(bodyKinds.map((kind) => [kind, 0]));
@@ -343,6 +344,7 @@ function createJakartaLife(scene, controllerManager) {
   });
 
   const pedCount = 480;
+  let activePedCount = pedCount;
   const crowd = new PersonCrowd(pedCount, { farDistance: 105, castShadow: false });
   crowd.meshes.forEach((mesh) => scene.add(mesh));
   const peds = Array.from({ length: pedCount }, (_, i) => {
@@ -356,7 +358,7 @@ function createJakartaLife(scene, controllerManager) {
   function populateAround(x, z) {
     const localRoutes = nearbyRoutes(x, z, 850, 28);
     if (!localRoutes.length) return;
-    for (let i = 0; i < cars.length; i++) {
+    for (let i = 0; i < activeCarCount; i++) {
       const routeSlot = localRoutes[i % localRoutes.length], lane = i % 2 ? 1 : -1;
       const slot = Math.floor(i / localRoutes.length);
       const distance = ((routeSlot.along + 15 + slot * 22) % routeSlot.path.length + routeSlot.path.length) % routeSlot.path.length;
@@ -367,7 +369,7 @@ function createJakartaLife(scene, controllerManager) {
     }
     const footRoutes = nearbyRoutes(x, z, 1200, 28, (path) => PEDESTRIAN_ROAD_TYPES.has(path.type) && path.length > 140);
     if (!footRoutes.length) return;
-    for (let i = 0; i < peds.length; i++) {
+    for (let i = 0; i < activePedCount; i++) {
       const routeSlot = footRoutes[i % footRoutes.length];
       const distance = ((routeSlot.along + 12 + Math.floor(i / footRoutes.length) * 13) % routeSlot.path.length + routeSlot.path.length) % routeSlot.path.length;
       const reverse = i % 2 === 0, side = i % 4 < 2 ? 1 : -1, pose = sample(routeSlot.path, distance, reverse);
@@ -386,7 +388,7 @@ function createJakartaLife(scene, controllerManager) {
     const farCounts = Object.fromEntries(bodyKinds.map((kind) => [kind, 0]));
     let wheelCount = 0;
     for (const mesh of carMeshes) mesh.count = 0;
-    for (let i = 0; i < cars.length; i++) {
+    for (let i = 0; i < activeCarCount; i++) {
       const car = cars[i];
       if (!car.path) continue;
       car.distance += car.speed * dt;
@@ -436,7 +438,8 @@ function createJakartaLife(scene, controllerManager) {
       wheelStyles.needsUpdate = true;
     }
     crowd.begin();
-    for (const ped of peds) {
+    for (let i = 0; i < activePedCount; i++) {
+      const ped = peds[i];
       if (!ped.path) continue;
       ped.distance = (ped.distance + ped.v * dt) % ped.path.length;
       const pose = sample(ped.path, ped.distance, ped.reverse);
@@ -458,7 +461,11 @@ function createJakartaLife(scene, controllerManager) {
   }
   const initialPosition = controllerManager.getActiveEntity().position;
   populateAround(initialPosition.x, initialPosition.z);
-  return { cars, peds, update };
+  function setPopulationScale(scale) {
+    activeCarCount = Math.max(80, Math.floor(carCount * scale));
+    activePedCount = Math.max(160, Math.floor(pedCount * scale));
+  }
+  return { cars, peds, update, setPopulationScale };
 }
 
 function buildBuildingMeshes(city) {
@@ -469,12 +476,12 @@ function buildBuildingMeshes(city) {
     createCurtainWallMaterial({ glassTint: 0x263d43, frameTint: 0x756b57, windowWidth: 2.6, floorHeight: 3.7, reflectivity: 0.83, seed: 81.9, footprintLocal: true })
   ];
   const detailZones = [
-    [-6.1951, 106.8231, 2500], // Sudirman–Thamrin
-    [-6.1754, 106.8272, 850],  // Monas
-    [-6.1352, 106.8133, 1100], // Kota Tua
-    [-6.2185, 106.8022, 950],  // GBK / Senayan
-    [-6.243, 106.799, 800],    // Blok M
-    [-6.196, 106.835, 800]     // Menteng
+    [-6.1951, 106.8231, 1400], // Sudirman–Thamrin
+    [-6.1754, 106.8272, 600],  // Monas
+    [-6.1352, 106.8133, 750],  // Kota Tua
+    [-6.2185, 106.8022, 650],  // GBK / Senayan
+    [-6.243, 106.799, 550],    // Blok M
+    [-6.196, 106.835, 550]     // Menteng
   ].map(([lat, lon, radius]) => ({ ...geo(lat, lon), radius }));
   const records = [];
   const distant = [];
@@ -504,7 +511,7 @@ function buildBuildingMeshes(city) {
     const palettes = [new THREE.Color(0xc8b99f), new THREE.Color(0xa96c51), new THREE.Color(0x416271), new THREE.Color(0x53676b)];
     const cells = new Map();
     for (const b of distant) {
-      const key = `${Math.floor(b.cx / 450)},${Math.floor(b.cz / 450)}`;
+      const key = `${Math.floor(b.cx / 800)},${Math.floor(b.cz / 800)}`;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(b);
     }
@@ -524,7 +531,8 @@ function buildBuildingMeshes(city) {
       });
       coarse.instanceMatrix.needsUpdate = true;
       if (coarse.instanceColor) coarse.instanceColor.needsUpdate = true;
-      coarse.castShadow = coarse.receiveShadow = true;
+      // These simple skyline blocks are far LOD; keep them out of shadow passes.
+      coarse.castShadow = coarse.receiveShadow = false;
       coarse.computeBoundingSphere();
       coarseGroup.add(coarse);
     }
@@ -810,6 +818,7 @@ async function start() {
 
     let lastTime = performance.now(), elapsed = 0, mapDrawTimer = 0, locationTimer = 0;
     let qualityTimer = 0, fpsUpdateTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
+    let lowFpsSeconds = 0, populationReduced = false;
     renderer.setAnimationLoop((now) => {
       const frameTime = Math.max(0.001, (now - lastTime) / 1000);
       const dt = Math.min(0.05, frameTime);
@@ -817,13 +826,20 @@ async function start() {
       smoothFrameTime += (frameTime - smoothFrameTime) * 0.08;
       qualityTimer += dt;
       fpsUpdateTimer += dt;
+      if (smoothFrameTime > 1 / 24) {
+        lowFpsSeconds += dt;
+        if (lowFpsSeconds >= 5 && !populationReduced) {
+          cityLife.setPopulationScale(0.55);
+          populationReduced = true;
+        }
+      } else lowFpsSeconds = 0;
       if (qualityTimer >= 1) {
         qualityTimer = 0;
         if (smoothFrameTime > 1 / 33) {
           slowFrames++;
           fastTime = 0;
-          if (slowFrames >= 1 && pixelRatio > 0.65) {
-            pixelRatio = Math.max(0.65, pixelRatio - 0.12);
+          if (slowFrames >= 1 && pixelRatio > 0.55) {
+            pixelRatio = Math.max(0.55, pixelRatio - 0.12);
             renderer.setPixelRatio(pixelRatio);
             renderer.setSize(container.clientWidth, container.clientHeight, false);
             slowFrames = 0;
