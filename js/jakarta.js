@@ -557,8 +557,9 @@ function spawnPlayer(manager, locations) {
 async function start() {
   try {
     report('Menyiapkan kota dan kendaraan…', 8);
-    const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
-    const maxPixelRatio = Math.min(devicePixelRatio || 1, 1.35);
+    // Keep MSAA off and cap the internal resolution to reduce GPU fill and memory bandwidth.
+    const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+    const maxPixelRatio = Math.min(devicePixelRatio || 1, 1.0);
     let pixelRatio = maxPixelRatio;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(container.clientWidth, container.clientHeight);
