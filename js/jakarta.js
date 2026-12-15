@@ -340,7 +340,7 @@ function createJakartaLife(scene, controllerManager) {
   const peds = Array.from({ length: pedCount }, (_, i) => {
     const rig = new PersonRig({ seed: 203 + i * 9.7, scale: 0.91 + (i % 6) * 0.035, female: i % 3 === 0, girth: 0.9 + (i % 4) * 0.06, hair: (i % 5) * 0.12 });
     return { id: { id: `jakarta-ped-${i}` }, path: null, distance: 0, reverse: false, side: 0, x: 0, z: 0, ax: 0, az: 0, ux: 0, uz: 1,
-      len: 1, v: 1.05 + (i % 5) * 0.1, placed: false, node: null, rig };
+      len: 1, v: 1.05 + (i % 5) * 0.1, placed: false, node: null, rigElapsed: 0, rig };
   });
   const dummy = new THREE.Object3D();
   let spawnCenter = { x: Infinity, z: Infinity };
@@ -435,7 +435,14 @@ function createJakartaLife(scene, controllerManager) {
       ped.x = pose.x + pose.dz * ped.side * ped.sidewalkOffset; ped.y = pose.y; ped.z = pose.z - pose.dx * ped.side * ped.sidewalkOffset; ped.ux = pose.dx; ped.uz = pose.dz;
       const d = Math.hypot(ped.x - camera.position.x, ped.z - camera.position.z);
       if (d < 420) {
-        ped.rig.update(dt, ped.x, ped.z, Math.atan2(pose.dx, pose.dz), () => ped.y + 0.22, ped, 0, true);
+        // Distant pedestrians remain visible, but expensive IK animation runs less often as they get farther away.
+        ped.rigElapsed += dt;
+        const rigInterval = d < 120 ? 0 : d < 240 ? 0.075 : 0.18;
+        if (ped.rigElapsed >= rigInterval) {
+          const rigDt = Math.min(ped.rigElapsed, 0.2);
+          ped.rigElapsed = 0;
+          ped.rig.update(rigDt, ped.x, ped.z, Math.atan2(pose.dx, pose.dz), () => ped.y + 0.22, ped, 0, true);
+        }
         crowd.add(ped.rig, d);
       } else ped.rig.placed = false;
     }
@@ -535,7 +542,9 @@ async function start() {
   try {
     report('Menyiapkan kota dan kendaraan…', 8);
     const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    const maxPixelRatio = Math.min(devicePixelRatio || 1, 1.35);
+    let pixelRatio = maxPixelRatio;
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.lighting = new ClusteredLighting(256, 32, 28, 48);
@@ -792,9 +801,35 @@ async function start() {
     el('fullmap-counts').textContent = `${REAL_BUILDINGS.length.toLocaleString('id-ID')} gedung · ${ROADS.length.toLocaleString('id-ID')} jalan · ${Math.round(REAL_TREES.length / 2).toLocaleString('id-ID')} pohon`;
 
     let lastTime = performance.now(), elapsed = 0, mapDrawTimer = 0, locationTimer = 0;
+    let qualityTimer = 0, slowFrames = 0, smoothFrameTime = 1 / 60, fastTime = 0;
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now; elapsed += dt; mapDrawTimer += dt; locationTimer += dt;
+      smoothFrameTime += (dt - smoothFrameTime) * 0.08;
+      qualityTimer += dt;
+      if (qualityTimer >= 1) {
+        qualityTimer = 0;
+        if (smoothFrameTime > 1 / 33) {
+          slowFrames++;
+          fastTime = 0;
+          if (slowFrames >= 1 && pixelRatio > 0.65) {
+            pixelRatio = Math.max(0.65, pixelRatio - 0.12);
+            renderer.setPixelRatio(pixelRatio);
+            renderer.setSize(container.clientWidth, container.clientHeight, false);
+            slowFrames = 0;
+          }
+        } else {
+          slowFrames = 0;
+          if (smoothFrameTime < 1 / 52) fastTime += 1;
+          else fastTime = 0;
+          if (fastTime >= 10 && pixelRatio < maxPixelRatio) {
+            pixelRatio = Math.min(maxPixelRatio, pixelRatio + 0.05);
+            renderer.setPixelRatio(pixelRatio);
+            renderer.setSize(container.clientWidth, container.clientHeight, false);
+            fastTime = 0;
+          }
+        }
+      }
       gamepadControls.update(dt);
       controllerManager.update(dt, elapsed, cameraSystem.initialized ? cameraSystem.currentPos : null);
       cameraSystem.update(dt, elapsed);
